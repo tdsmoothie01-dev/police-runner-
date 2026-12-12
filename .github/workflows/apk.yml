@@ -1,0 +1,32 @@
+name: Build APK
+on: [workflow_dispatch, push]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Make Android project
+        run: |
+          mkdir app && cd app
+          npm init -y
+          npm i @capacitor/core @capacitor/cli @capacitor/android three@0.128.0
+          mkdir www
+          cp node_modules/three/build/three.min.js www/three.min.js
+          sed 's#https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js#three.min.js#' ../index.html > www/index.html
+          npx cap init "Police Runner 3D" com.policerunner.game --web-dir=www
+          npx cap add android
+          sed -i 's#<activity#<activity android:screenOrientation="portrait"#' android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+      - name: Build APK
+        run: cd app/android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: Police Runner APK ${{ github.run_number }}
+          files: app/android/app/build/outputs/apk/debug/app-debug.apk
